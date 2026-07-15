@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+venv_safe/
+env/
+ENV/
+.venv
+
+# Data (NÃO subir dados grandes)
+data/checkpoints/
+data/*.csv
+data/ppe_dataset/
+!data/.gitkeep
+
+# Modelos (NÃO subir modelos grandes)
+models/*.pt
+models/epi_finetune/
+!models/.gitkeep
+
+# Logs
+*.log
+processamento.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+*.zip
+*.tar.gz
+
+# Environment
+.env
+*.env
