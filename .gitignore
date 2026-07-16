@@ -179,3 +179,6 @@ backup/
 yolov8.pt
 models/*
 data/*
+./models/*
+./data/*
+video/*.mp4
