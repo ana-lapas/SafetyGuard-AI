@@ -1,13 +1,16 @@
-train: ../train/images
-val: ../valid/images
-test: ../test/images
+# Dataset de EPIs - PPE-v2
+# 6 classes: Gloves, Hardhat, Mask, NO-Gloves, NO-Hardhat, NO-Mask
+
+path: data/ppe_dataset  # Caminho ABSOLUTO a partir da raiz do projeto
+train: train/images     # Caminho RELATIVO a partir de 'path'
+val: val/images       # Atenção: é 'valid', não 'val'!
+test: test/images
 
 nc: 6
-names: ['Gloves', 'Hardhat', 'Mask', 'NO-Gloves', 'NO-Hardhat', 'NO-Mask']
-
-roboflow:
-  workspace: zulfikar-setyo-priyambudi-hgsff
-  project: ppe-v2
-  version: 1
-  license: CC BY 4.0
-  url: https://universe.roboflow.com/zulfikar-setyo-priyambudi-hgsff/ppe-v2/dataset/1
+names: 
+  0: Gloves
+  1: Hardhat
+  2: Mask
+  3: NO-Gloves
+  4: NO-Hardhat
+  5: NO-Mask

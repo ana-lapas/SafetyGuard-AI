@@ -1,0 +1,34 @@
+services:
+  safetyguard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: safetyguard_prod
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+      - ./video:/app/video
+      - ./models:/app/models
+    environment:
+      - OMP_NUM_THREADS=2
+      - MKL_NUM_THREADS=2
+      - PYTHONUNBUFFERED=1
+      - MODEL_PATH=/app/models/epi_model.pt
+      - CONFIDENCE_THRESHOLD=0.3
+      - FRAME_SKIP=70
+      - DEVICE=cpu
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 8G
+        reservations:
+          cpus: '0.25'
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
