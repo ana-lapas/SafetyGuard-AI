@@ -174,5 +174,8 @@ sample_images/
 *.bak
 *.backup
 backup/
+./models/*
+./data/*
+yolov8.pt
 models/*
 data/*
