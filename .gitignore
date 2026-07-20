@@ -51,19 +51,6 @@ share/python-wheels/
 # Dataset de EPIs (baixado do Roboflow)
 # ~600 imagens, 6 classes
 data/ppe_dataset/
-data/*.csv
-data/checkpoints/
-data/*.tmp
-data/*.zip
-
-# Modelos treinados (arquivos grandes)
-# ~6MB cada
-models/epi_model.pt
-models/epi_finetune/
-models/*.pt
-models/*.pth
-models/*.onnx
-models/*.engine
 
 # Resultados do treinamento
 runs/

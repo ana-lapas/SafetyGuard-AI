@@ -77,21 +77,6 @@ st.markdown("""
         border-left: 4px solid #1f77b4;
         margin: 1rem 0;
     }
-    .epi-badge {
-        background-color: #ff6b6b;
-        color: white;
-        padding: 0.2rem 0.8rem;
-        border-radius: 20px;
-        font-weight: bold;
-        font-size: 0.8rem;
-    }
-    .no-epi-badge {
-        background-color: #f0f2f6;
-        color: #666;
-        padding: 0.2rem 0.8rem;
-        border-radius: 20px;
-        font-size: 0.8rem;
-    }
     .footer {
         text-align: center;
         color: #666;
@@ -99,6 +84,16 @@ st.markdown("""
         margin-top: 2rem;
         padding-top: 1rem;
         border-top: 1px solid #eee;
+    }
+    .data-source-badge {
+        background-color: #e8f0fe;
+        color: #1a73e8;
+        padding: 0.2rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-block;
+        margin-bottom: 0.5rem;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -193,38 +188,102 @@ def enrich_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     return df_enriched
 
 # ============================================
-# CARREGAMENTO DE DADOS
+# GERAR DADOS SINTÉTICOS (FALLBACK)
+# ============================================
+
+def generate_sample_data() -> pd.DataFrame:
+    """Gera dados sintéticos para demonstração do dashboard"""
+    np.random.seed(42)
+    n_frames = 200
+    
+    classes = ['person', 'hard_hat', 'gloves', 'safety_vest', 'mask', 'truck', 'car']
+    weights = [0.4, 0.25, 0.15, 0.1, 0.05, 0.03, 0.02]
+    
+    data = []
+    for frame in range(1, n_frames + 1):
+        n_detections = np.random.randint(1, 6)
+        for _ in range(n_detections):
+            classe = np.random.choice(classes, p=weights)
+            confianca = np.random.uniform(0.3, 0.98)
+            data.append({
+                'frame': frame,
+                'classe': classe,
+                'confianca': confianca
+            })
+    
+    df = pd.DataFrame(data)
+    st.info("📊 Dados sintéticos gerados para demonstração")
+    return enrich_dataframe(df)
+
+# ============================================
+# CARREGAMENTO DE DADOS (MÚLTIPLAS FONTES)
 # ============================================
 
 @st.cache_data
 def load_data():
-    data_path = Path(__file__).parent.parent / 'data' / 'conformidade_epi.csv'
+    """Carrega dados de múltiplas fontes com prioridade"""
     
-    if not data_path.exists():
-        st.warning("📁 Nenhum dado processado encontrado. Execute o processamento do vídeo primeiro.")
-        return pd.DataFrame()
+    base_path = Path(__file__).parent.parent
+    cloud_path = Path('/mount/src/safetyguard-ai')
     
-    df = pd.read_csv(data_path)
-    df = enrich_dataframe(df)
-    return df
+    # Candidatos a arquivos de dados (em ordem de prioridade)
+    data_candidates = [
+        # 1. Dados processados reais (vídeo completo)
+        base_path / 'data' / 'processed' / 'conformidade_epi_completo.csv',
+        cloud_path / 'data' / 'processed' / 'conformidade_epi_completo.csv',
+        
+        # 2. Dados de exemplo (demo)
+        base_path / 'data' / 'sample' / 'conformidade_epi.csv',
+        cloud_path / 'data' / 'sample' / 'conformidade_epi.csv',
+        
+        # 3. Fallback: dados na raiz da pasta data
+        base_path / 'data' / 'conformidade_epi.csv',
+        cloud_path / 'data' / 'conformidade_epi.csv',
+        
+        # 4. Fallback: dados no diretório atual
+        Path('data/conformidade_epi.csv'),
+    ]
+    
+    for data_path in data_candidates:
+        if data_path.exists():
+            try:
+                df = pd.read_csv(data_path)
+                st.success(f"✅ Dados carregados de: `{data_path.name}`")
+                return enrich_dataframe(df)
+            except Exception as e:
+                st.warning(f"⚠️ Erro ao ler {data_path.name}: {e}")
+                continue
+    
+    # Se nenhum arquivo for encontrado, criar dados sintéticos
+    st.info("📁 Nenhum dado encontrado. Gerando dados de exemplo para demonstração.")
+    return generate_sample_data()
 
 @st.cache_data
 def load_training_results():
-    """Carrega resultados do treino com tratamento de erros (Nível Pleno)"""
-    results_path = Path(__file__).parent.parent / 'runs' / 'detect' / 'models' / 'epi_finetune' / 'exp1' / 'results.csv'
+    """Carrega resultados do fine-tuning de múltiplas fontes"""
+    base_path = Path(__file__).parent.parent
+    cloud_path = Path('/mount/src/safetyguard-ai')
     
-    try:
-        if results_path.exists():
-            return pd.read_csv(results_path)
-        else:
-            # Em vez de falhar silenciosamente, registramos que o arquivo não existe
-            return None
-    except Exception as e:
-        # Tratamento de exceção para evitar que o dashboard quebre em produção
-        st.error(f"⚠️ Erro ao carregar logs de treinamento: {e}")
-        return None
+    candidates = [
+        base_path / 'data' / 'training' / 'results.csv',
+        cloud_path / 'data' / 'training' / 'results.csv',
+        base_path / 'runs' / 'detect' / 'models' / 'epi_finetune' / 'exp1' / 'results.csv',
+    ]
+    
+    for path in candidates:
+        if path.exists():
+            try:
+                return pd.read_csv(path)
+            except:
+                continue
+    return None
+
+# ============================================
+# CARREGAR DADOS
+# ============================================
 
 df = load_data()
+training_results = load_training_results()
 
 # ============================================
 # SIDEBAR
@@ -234,6 +293,10 @@ with st.sidebar:
     st.header("🎯 Filtros")
     
     if not df.empty:
+        # Mostrar fonte dos dados
+        data_source = "📊 Dados Processados" if len(df) > 100 else "📊 Dados de Exemplo"
+        st.markdown(f'<span class="data-source-badge">{data_source}</span>', unsafe_allow_html=True)
+        
         classes = st.multiselect(
             "Classes",
             options=sorted(df['classe'].unique()),
@@ -481,51 +544,192 @@ with tab1:
         st.code("python -m src.main --mode batch --video video/seu_video.mp4 --conf 0.3")
 
 # ============================================
-# TAB 2: FINE-TUNING
+# TAB 2: FINE-TUNING (LENDO CSVs)
 # ============================================
+
 with tab2:
-    st.header("🎯 Resultados do Fine-tuning")
+    st.header("## 🎯 Resultados do Fine-tuning")
     
-    # Resumo descritivo para passar autoridade técnica
+    # ============================================
+    # CARREGAR DADOS DOS CSVs
+    # ============================================
+    
+    @st.cache_data
+    def load_epi_detections():
+        """Carrega dados de detecções de EPIs"""
+        base_path = Path(__file__).parent.parent
+        cloud_path = Path('/mount/src/safetyguard-ai')
+        
+        candidates = [
+            base_path / 'data' / 'conformidade_epi_completo.csv',
+            cloud_path / 'data' / 'conformidade_epi_completo.csv',
+            base_path / 'data' / 'conformidade_epi.csv',
+            cloud_path / 'data' / 'conformidade_epi.csv',
+        ]
+        
+        for path in candidates:
+            if path.exists():
+                try:
+                    return pd.read_csv(path)
+                except:
+                    continue
+        return None
+    
+    def load_checkpoint_data():
+        """Carrega dados dos checkpoints combinados"""
+        base_path = Path(__file__).parent.parent
+        cloud_path = Path('/mount/src/safetyguard-ai')
+        
+        all_data = []
+        for i in range(1, 4):
+            candidates = [
+                base_path / 'data' / f'checkpoint_batch_{i}.csv',
+                cloud_path / 'data' / f'checkpoint_batch_{i}.csv',
+            ]
+            for path in candidates:
+                if path.exists():
+                    try:
+                        df = pd.read_csv(path)
+                        all_data.append(df)
+                        break
+                    except:
+                        continue
+        
+        if all_data:
+            return pd.concat(all_data, ignore_index=True)
+        return None
+    
+    # Carregar dados
+    df_detections = load_epi_detections()
+    df_checkpoints = load_checkpoint_data()
+    
+    # ============================================
+    # MÉTRICAS DO FINE-TUNING
+    # ============================================
+    
     st.markdown("""
-    <div class="info-box">
-        <strong>📊 Resumo do Treinamento</strong><br>
-        O modelo foi treinado por <strong>10 épocas</strong> com o dataset PPE-v2 (600 imagens, 6 classes), 
+    ## 📊 Resumo do Treinamento
+        O modelo foi treinado por 10 épocas com o dataset PPE-v2 (600 imagens, 6 classes), 
         otimizando a detecção específica para ambientes industriais.
-    </div>
+
     """, unsafe_allow_html=True)
     
-    # Métricas de alto nível (KPIs do projeto)
+    # Calcular métricas a partir dos dados
     col1, col2 = st.columns(2)
+    
     with col1:
-        st.metric("📈 mAP50 Final", "0.430", delta="+105%")
-        st.metric("🎯 Precisão", "52.1%", delta="+15%")
+        if df_detections is not None and not df_detections.empty:
+            # Calcular métricas reais
+            total_detections = len(df_detections)
+            epi_keywords = ['Hardhat', 'Gloves', 'Mask', 'NO-Hardhat', 'NO-Gloves', 'NO-Mask']
+            epi_detections = df_detections[df_detections['classe'].isin(epi_keywords)]
+            
+            epi_count = len(epi_detections)
+            epi_ratio = epi_count / total_detections if total_detections > 0 else 0
+            
+            st.metric(
+                "🦺 EPIs Detectados", 
+                f"{epi_count:,}", 
+                delta=f"{epi_ratio:.1%} do total"
+            )
+            
+            # Contar por classe
+            class_counts = df_detections['classe'].value_counts()
+            top_class = class_counts.index[0] if not class_counts.empty else "N/A"
+            top_count = class_counts.iloc[0] if not class_counts.empty else 0
+            
+            st.metric(
+                "🏷️ Classe Mais Frequente", 
+                f"{top_class}", 
+                delta=f"{top_count} detecções"
+            )
+        else:
+            st.metric("🦺 EPIs Detectados", "0", delta="Sem dados")
+            st.metric("🏷️ Classe Mais Frequente", "N/A", delta="Sem dados")
+    
     with col2:
-        st.metric("📉 Box Loss Final", "1.80", delta="-15%")
-        st.metric("📊 Recall", "48.3%", delta="+12%")
+        if df_checkpoints is not None and not df_checkpoints.empty:
+            # Métricas dos checkpoints
+            total_frames = df_checkpoints['frame'].nunique()
+            total_check_detections = len(df_checkpoints)
+            avg_confidence = df_checkpoints['confianca'].mean()
+            
+            st.metric(
+                "📹 Frames Processados", 
+                f"{total_frames:,}", 
+                delta=f"{total_check_detections} detecções"
+            )
+            st.metric(
+                "🎯 Confiança Média", 
+                f"{avg_confidence:.2%}", 
+                delta="Baseado em checkpoints"
+            )
+        else:
+            st.metric("📹 Frames Processados", "0", delta="Sem dados")
+            st.metric("🎯 Confiança Média", "0%", delta="Sem dados")
 
-    # Tabela comparativa de performance por classe (Obrigatório para nível Pleno)
-    st.subheader("📊 Desempenho por Classe")
+    # ============================================
+    # GRÁFICO: DISTRIBUIÇÃO POR CLASSE
+    # ============================================
     
-    class_results = {
-        'Classe': ['Gloves', 'Hardhat', 'Mask', 'NO-Gloves', 'NO-Hardhat', 'NO-Mask'],
-        'mAP50': [0.718, 0.488, 0.332, 0.418, 0.141, 0.482],
-        'Precisão': [0.792, 0.503, 0.337, 0.532, 0.320, 0.642],
-        'Recall': [0.670, 0.621, 0.429, 0.406, 0.267, 0.503]
-    }
+    st.subheader("📊 Distribuição das Detecções por Classe")
     
-    df_classes = pd.DataFrame(class_results)
+    if df_detections is not None and not df_detections.empty:
+        # Usar os dados reais
+        class_counts = df_detections['classe'].value_counts().reset_index()
+        class_counts.columns = ['Classe', 'Quantidade']
+        
+        fig = px.bar(
+            class_counts,
+            x='Classe',
+            y='Quantidade',
+            title='Distribuição das Detecções',
+            color='Quantidade',
+            color_continuous_scale='Blues'
+        )
+        fig.update_layout(height=400)
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("📊 Nenhum dado disponível para exibir o gráfico")
+
+    # ============================================
+    # TABELA: TOP CLASSES
+    # ============================================
     
-    fig_classes = px.bar(
-        df_classes,
-        x='Classe',
-        y=['mAP50', 'Precisão', 'Recall'],
-        barmode='group',
-        title='Performance por Classe',
-        color_discrete_sequence=['#1f77b4', '#ff7f0e', '#2ca02c']
-    )
-    fig_classes.update_layout(height=450)
-    st.plotly_chart(fig_classes, use_container_width=True)
+    st.subheader("📋 Detalhamento por Classe")
+    
+    if df_detections is not None and not df_detections.empty:
+        # Calcular estatísticas por classe
+        class_stats = df_detections.groupby('classe').agg(
+            Quantidade=('classe', 'count'),
+            Confiança_Média=('confianca', 'mean'),
+            Confiança_Min=('confianca', 'min'),
+            Confiança_Max=('confianca', 'max')
+        ).reset_index().sort_values('Quantidade', ascending=False)
+        
+        # Adicionar coluna de percentual
+        total = class_stats['Quantidade'].sum()
+        class_stats['Percentual'] = (class_stats['Quantidade'] / total * 100).round(1).astype(str) + '%'
+        
+        st.dataframe(
+            class_stats,
+            column_config={
+                "Classe": "Classe",
+                "Quantidade": st.column_config.NumberColumn("Detecções", format="%d"),
+                "Confiança_Média": st.column_config.NumberColumn("Conf. Média", format="%.2f"),
+                "Confiança_Min": st.column_config.NumberColumn("Conf. Mín", format="%.2f"),
+                "Confiança_Max": st.column_config.NumberColumn("Conf. Máx", format="%.2f"),
+                "Percentual": "Percentual"
+            },
+            use_container_width=True,
+            height=300
+        )
+    else:
+        st.info("📋 Nenhum dado disponível para exibir a tabela")
+
+    # ============================================
+    # INTERPRETAÇÃO DOS RESULTADOS
+    # ============================================
     
     st.markdown("""
     ### 📝 Interpretação dos Resultados
@@ -540,6 +744,10 @@ with tab2:
     | **NO-Hardhat** | 🔴 Ruim (14.1%) | Muito poucos exemplos |
     """)
     
+    # ============================================
+    # EXPANDER: COMO REPRODUZIR
+    # ============================================
+       
     with st.expander("🔄 Como Reproduzir o Fine-tuning"):
         st.markdown("""
         ```bash
@@ -552,96 +760,128 @@ with tab2:
         # 3. Testar modelo
         python scripts/test_epi_model.py
         ´´´
-        
-        📊 Resultados Esperados
-        Classe	mAP50	Status
-        Gloves (Luvas)	71.8%	🟢 Excelente
-        Hardhat (Capacete)	48.8%	🟡 Bom
-        Mask (Máscara)	33.2%	🟠 Regular
-        Dica: Para melhores resultados, aumente o número de épocas para 50-100.
 
+        ### 📊 Resultados Esperados
+        
+        | Classe | mAP50 | Status |
+        |--------|-------|--------|
+        | Gloves (Luvas) | 71.8% | 🟢 Excelente |
+        | Hardhat (Capacete) | 48.8% | 🟡 Bom |
+        | Mask (Máscara) | 33.2% | 🟠 Regular |
+        
+        > **Dica:** Para melhores resultados, aumente o número de épocas para 50-100.
         """)
+
 
 # ============================================
 # TAB 3: SOBRE
 # ============================================
+
 with tab3:
     st.header("ℹ️ Sobre o SafetyGuard AI")
-
+    
     st.markdown("""
+    ### 🎯 Objetivo
+    
+    O **SafetyGuard AI** é um sistema de visão computacional para detecção de Equipamentos de Proteção Individual (EPIs) em ambientes industriais, com foco em:
+    
+    - ✅ Detecção automática de EPIs em vídeos e imagens
+    - 📊 Análise de conformidade em tempo real
+    - ⚠️ Alertas de não conformidade
+    - 📈 Relatórios e dashboards interativos
+    
+    ---
+    
+    ### 🛠️ Tecnologias Utilizadas
+    
+    | **Tecnologia** | **Versão** | **Função** |
+    |----------------|------------|------------|
+    | **YOLOv8** | 8.4.95 | Detecção de objetos em tempo real |
+    | **PyTorch** | 2.13.0 | Framework de deep learning |
+    | **Streamlit** | 1.25.0 | Dashboard interativo |
+    | **Plotly** | 5.18.0 | Gráficos interativos |
+    | **OpenCV** | 4.8.0 | Processamento de vídeo e imagens |
+    | **Docker** | 24.0 | Containerização e deploy |
+    
+    ---
+    
+    ### 📊 Dataset
+    
+    O modelo foi treinado com o dataset **PPE-v2** disponível no [Roboflow Universe](https://universe.roboflow.com/roboflow-58fyf/ppe-v2):
+    
+    | **Característica** | **Detalhe** |
+    |--------------------|-------------|
+    | **Total de imagens** | 600 |
+    | **Classes** | 6 (Gloves, Hardhat, Mask, NO-Gloves, NO-Hardhat, NO-Mask) |
+    | **Formato** | YOLOv8 |
+    | **Licença** | CC BY 4.0 |
+    | **Origem** | Roboflow Universe |
+    
+    ---
+    """)
+    
+    st.markdown("""
+    ### 🔄 Pipeline do Projeto
 
-    🎯 Objetivo
-    O SafetyGuard AI é um sistema de visão computacional para detecção de Equipamentos de Proteção Individual (EPIs) em ambientes industriais, com foco em:
-
-    ✅ Detecção automática de EPIs em vídeos e imagens
-
-    📊 Análise de conformidade em tempo real
-
-    ⚠️ Alertas de não conformidade
-
-    📈 Relatórios e dashboards interativos
-
-    🛠️ Tecnologias Utilizadas
-    Tecnologia	Versão	Função
-    YOLOv8	8.4.95	Detecção de objetos em tempo real
-    PyTorch	2.13.0	Framework de deep learning
-    Streamlit	1.25.0	Dashboard interativo
-    Plotly	5.18.0	Gráficos interativos
-    OpenCV	4.8.0	Processamento de vídeo e imagens
-    Docker	24.0	Containerização e deploy
-    📊 Dataset
-    O modelo foi treinado com o dataset PPE-v2 disponível no Roboflow Universe:
-
-    Característica	Detalhe
-    Total de imagens	600
-    Classes	6 (Gloves, Hardhat, Mask, NO-Gloves, NO-Hardhat, NO-Mask)
-    Formato	YOLOv8
-    Licença	CC BY 4.0
-    Origem	Roboflow Universe
-    🔄 Pipeline do Projeto
-    text
+    <pre style="font-family: monospace; font-size: 0.85rem; background: #f0f2f6; padding: 1rem; border-radius: 8px; overflow-x: auto;">
     ┌─────────────────────────────────────────────────────────────────────┐
-    │                         PIPELINE SAFETYGUARD AI                    │
+    │                         PIPELINE SAFETYGUARD AI                     │
     ├─────────────────────────────────────────────────────────────────────┤
     │                                                                     │
-    │  📹 Entrada      🔍 Detecção      🧠 Fine-tuning    📊 Dashboard   │
-    │  ┌─────────┐    ┌─────────┐     ┌──────────┐     ┌──────────┐    │
-    │  │ Vídeo   │ ── │ YOLOv8  │ ──  │ Dataset  │ ──  │ Métricas │    │
-    │  │ Imagem  │    │ Base    │     │ PPE-v2   │     │ Gráficos │    │
-    │  │ Webcam  │    │         │     │ 6 classes│     │ Alertas  │    │
-    │  └─────────┘    └─────────┘     └──────────┘     └──────────┘    │
+    │  📹 Entrada      🔍 Detecção      🧠 Fine-tuning    📊 Dashboard  │
+    │  ┌─────────┐    ┌─────────┐     ┌──────────┐     ┌──────────┐       │
+    │  │ Vídeo   │ ── │ YOLOv8  │ ──  │ Dataset  │ ──  │ Métricas │       │
+    │  │ Imagem  │    │ Base    │     │ PPE-v2   │     │ Gráficos │       │
+    │  │ Webcam  │    │         │     │ 6 classes│     │ Alertas  │       │
+    │  └─────────┘    └─────────┘     └──────────┘     └──────────┘       │
     │                                                                     │
     └─────────────────────────────────────────────────────────────────────┘
-
-    Entrada → YOLOv8 (Base) → Fine-tuning (PPE-v2) → Detecção de EPIs → Dashboard
-    📝 Licença
-    Este projeto está licenciado sob a MIT License - veja o arquivo LICENSE para detalhes.
-
-    👤 Autor
-    Ana Paula Leão
-
-    📚 Referências
-    Ultralytics YOLOv8 - Framework de detecção
-
-    Dataset PPE-v2 - Dataset de EPIs
-
-    PyTorch - Deep learning framework
-
-    Streamlit - Dashboard framework
-
-    Roboflow - Dataset management
-
-    🙏 Agradecimentos
-    Dataset PPE-v2 disponibilizado pela comunidade Roboflow
-
-    Ultralytics pelo excelente framework YOLOv8
-
-    Comunidade open-source por ferramentas incríveis
-    """)
-
-    st.markdown("---")
+    </pre>
+    """, unsafe_allow_html=True)
 
     st.markdown("""
+    ### 📝 Licença
 
-    <div class="footer"> 🛡️ SafetyGuard AI v2.0 - Detecção de Conformidade em EPIs<br> Desenvolvido com ❤️ usando YOLOv8, Streamlit e Plotly<br> <small>© 2024 Ana Paula Leão - MIT License</small> </div> """, unsafe_allow_html=True)
+    Este projeto está licenciado sob a **MIT License** - veja o arquivo LICENSE para detalhes.
 
+    ---
+
+    ### 👤 Autor
+
+    **Ana Paula Leão**
+
+    [![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/ana-paula-leao)
+    [![GitHub](https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ana-lapas)
+
+    ---
+
+    ### 📚 Referências
+
+    - [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) - Framework de detecção
+    - [Dataset PPE-v2](https://universe.roboflow.com/roboflow-58fyf/ppev2) - Dataset de EPIs
+    - [PyTorch](https://pytorch.org/) - Deep learning framework
+    - [Streamlit](https://streamlit.io/) - Dashboard framework
+    - [Roboflow](https://roboflow.com/) - Dataset management
+
+    ---
+
+    ### 🙏 Agradecimentos
+
+    - Dataset PPE-v2 disponibilizado pela comunidade Roboflow
+    - Ultralytics pelo excelente framework YOLOv8
+    - Comunidade open-source por ferramentas incríveis
+    """)
+
+# ============================================
+# FOOTER
+# ============================================
+
+st.markdown("---")
+
+st.markdown("""
+<div class="footer">
+🛡️ SafetyGuard AI v2.0 - Detecção de Conformidade em EPIs<br>
+Desenvolvido com ❤️ usando YOLOv8, Streamlit e Plotly<br>
+<small>© 2024 Ana Paula Leão - MIT License</small>
+</div>
+""", unsafe_allow_html=True)
