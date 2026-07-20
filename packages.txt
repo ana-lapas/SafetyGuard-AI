@@ -1,4 +1,3 @@
-# Dependências de sistema para o Streamlit Cloud
 libgl1-mesa-glx
 libglib2.0-0
 libsm6
