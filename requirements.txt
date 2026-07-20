@@ -1,49 +1,83 @@
-# ============================================
+# =============================================================================
 # SAFETYGUARD AI - REQUIREMENTS.TXT
-# Versão: 2.0.0 - Compatível com Python 3.11
-# ============================================
+# Versão: 2.0.0
+# Projeto: Detecção de EPIs com Visão Computacional
+# Autor: Ana Paula Leão
+# =============================================================================
+#
+# ESTRUTURA DO PROJETO:
+#   📦 BACKEND (Processamento e IA)  →  Roda localmente ou via Docker
+#   📊 FRONTEND (Dashboard)           →  Roda no Streamlit Cloud
+#
+# =============================================================================
 
-# ============================================
-# CORE
-# ============================================
-pandas>=2.0.0,<2.3.0
-numpy>=1.24.0,<2.0.0
-pyyaml>=6.0.0
-requests>=2.31.0
-python-dotenv>=1.0.0
 
-# ============================================
-# VISION - YOLO (versões compatíveis)
-# ============================================
-ultralytics>=8.0.0,<9.0.0
-opencv-python-headless>=4.8.0,<5.0.0
-pillow>=9.0.0,<11.0.0   # ← Compatível com streamlit 1.25.0
+# =============================================================================
+# 📦 BACKEND - Processamento de Vídeo e Inteligência Artificial
+# =============================================================================
+# Estas bibliotecas são usadas para:
+#   - Detecção de objetos com YOLOv8
+#   - Fine-tuning do modelo para EPIs
+#   - Processamento de vídeos e imagens
+#   - Download de datasets
+# =============================================================================
 
-# ============================================
-# DASHBOARD - Versões estáveis
-# ============================================
-streamlit>=1.25.0,<1.30.0
-plotly>=5.18.0,<6.0.0
-seaborn>=0.12.0
+ultralytics>=8.0.0,<9.0.0          # YOLOv8 - Detecção de objetos
+opencv-python-headless>=4.8.0,<5.0.0  # OpenCV sem interface gráfica
+torch>=2.0.0                       # PyTorch - Deep Learning
+torchvision>=0.15.0                # Processamento de imagens para PyTorch
+pillow>=9.0.0,<11.0.0              # Processamento de imagens
+roboflow                           # Download de datasets do Roboflow
+pyyaml>=6.0.0                      # Leitura de arquivos YAML (datasets)
+requests>=2.31.0                   # Download de arquivos e APIs
+tqdm>=4.66.0                       # Barras de progresso
+psutil>=5.9.0                      # Monitoramento de CPU/RAM
+GPUtil>=1.4.0                      # Monitoramento de GPU (opcional)
 
-# ============================================
-# UTILITÁRIOS
-# ============================================
-psutil>=5.9.0
-tqdm>=4.66.0
-GPUtil>=1.4.0
-roboflow
 
-# ============================================
-# MACHINE LEARNING
-# ============================================
-scikit-learn>=1.3.0
-matplotlib>=3.7.0
+# =============================================================================
+# 📊 FRONTEND - Dashboard Interativo
+# =============================================================================
+# Estas bibliotecas são usadas para:
+#   - Exibir dados processados
+#   - Gerar gráficos interativos
+#   - Interface com usuário
+# =============================================================================
 
-# ============================================
-# DESENVOLVIMENTO
-# ============================================
-pytest>=7.0.0
-black>=23.0.0
-isort>=5.12.0
-flake8>=6.0.0
+streamlit>=1.25.0,<1.30.0          # Dashboard interativo
+pandas>=2.0.0,<2.3.0               # Manipulação de dados
+plotly>=5.18.0,<6.0.0              # Gráficos interativos
+numpy>=1.24.0,<2.0.0               # Computação numérica
+python-dotenv>=1.0.0               # Variáveis de ambiente
+
+
+# =============================================================================
+# 🔧 DESENVOLVIMENTO - Testes e Qualidade de Código
+# =============================================================================
+# Utilizadas apenas durante o desenvolvimento (não necessárias em produção)
+# =============================================================================
+
+pytest>=7.0.0                      # Testes unitários
+black>=23.0.0                      # Formatação de código
+isort>=5.12.0                      # Ordenação de imports
+flake8>=6.0.0                      # Linting (análise estática)
+mypy>=1.0.0                        # Verificação de tipos
+
+
+# =============================================================================
+# 📝 NOTAS DE INSTALAÇÃO
+# =============================================================================
+#
+# 1. Para instalar APENAS o BACKEND (processamento local):
+#    pip install ultralytics opencv-python-headless torch torchvision pillow roboflow pyyaml requests tqdm psutil GPUtil
+#
+# 2. Para instalar APENAS o FRONTEND (Streamlit Cloud):
+#    pip install streamlit pandas plotly numpy python-dotenv
+#
+# 3. Para instalar TUDO (desenvolvimento completo):
+#    pip install -r requirements.txt
+#
+# 4. PyTorch deve ser instalado separadamente conforme seu hardware:
+#    CPU:   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#    CUDA:  pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+# =============================================================================
