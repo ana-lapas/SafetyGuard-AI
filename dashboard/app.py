@@ -548,7 +548,7 @@ with tab1:
 # ============================================
 
 with tab2:
-    st.header("## 🎯 Resultados do Fine-tuning")
+    st.header(" 🎯 Resultados do Fine-tuning")
     
     # ============================================
     # CARREGAR DADOS DOS CSVs
