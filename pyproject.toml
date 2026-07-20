@@ -6,8 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "safetyguard-ai"
 version = "2.0.0"
 description = "Sistema de detecção de EPIs usando visão computacional"
-readme = "docs/README.md"
-requires-python = ">=3.9"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"  # ← Restringe a Python 3.11/3.12
 license = {text = "MIT"}
 authors = [
     {name = "Ana Paula Leão", email = "anapaulalapas@gmail.com"}
@@ -18,8 +18,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
 ]
 
@@ -32,14 +30,14 @@ Issues = "https://github.com/ana-lapas/SafetyGuard-AI/issues"
 
 [tool.black]
 line-length = 100
-target-version = ['py39', 'py310', 'py311']
+target-version = ['py311']
 
 [tool.isort]
 profile = "black"
 line_length = 100
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
